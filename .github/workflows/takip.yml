@@ -1,0 +1,48 @@
+name: Duyuru Takip Botu
+
+on:
+  schedule:
+    # Her 5 dakikada bir çalışır (GitHub Actions minimum aralığı)
+    - cron: "*/5 * * * *"
+  # GitHub Actions sekmesinden manuel test etmek için:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: duyuru-takip
+  cancel-in-progress: false
+
+jobs:
+  takip:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Depoyu indir
+        uses: actions/checkout@v4
+
+      - name: Python kur
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: "pip"
+
+      - name: Bağımlılıkları yükle
+        run: pip install -r requirements.txt
+
+      - name: Duyuruları kontrol et
+        env:
+          BOT_TOKEN: ${{ secrets.BOT_TOKEN }}
+          CHAT_ID: ${{ secrets.CHAT_ID }}
+        run: python duyuru_takip.py --once
+
+      - name: Görülen duyuruları kaydet
+        run: |
+          if [ -n "$(git status --porcelain gorulen_duyurular.json)" ]; then
+            git config user.name "github-actions[bot]"
+            git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+            git add gorulen_duyurular.json
+            git commit -m "Duyuru kayıtlarını güncelle [skip ci]"
+            git push
+          fi
