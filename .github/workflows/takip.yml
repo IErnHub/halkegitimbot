@@ -2,9 +2,9 @@ name: Duyuru Takip Botu
 
 on:
   schedule:
-    # Türkiye saatiyle (UTC+3) hafta içi 08:00 - 18:55 arası her 5 dakikada bir çalışır.
-    # Gece (19:00 - 08:00) ve hafta sonu (Cumartesi - Pazar) çalışmaz.
-    - cron: "*/5 5-15 * * 1-5"
+    # Türkiye saatiyle (UTC+3) hafta içi 08:02 - 18:52 arası her 10 dakikada bir çalışır.
+    # :00/:05/:10 gibi yoğun dakikalardan kaçınmak için 2 ile biten dakikalara ayarlandı.
+    - cron: "2,12,22,32,42,52 5-15 * * 1-5"
   # GitHub Actions sekmesinden manuel test etmek için:
   workflow_dispatch:
 
