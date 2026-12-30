@@ -1,9 +1,10 @@
 import argparse
+import html
 import json
 import os
 import sys
 import time
-from urllib.parse import urljoin
+from urllib.parse import urljoin, urlparse
 import requests
 from bs4 import BeautifulSoup
 
@@ -16,7 +17,7 @@ KAYIT_DOSYASI = os.path.join(
 )
 
 SITELER = {
-    "Kahramanmaraş Onikişubat HEM": "https://bilgilihem.meb.k12.tr",
+    "Kahramanmaraş Onikişubat HEM": "https://onikisubathem.meb.k12.tr",
     "Kahramanmaraş Dulkadiroğlu HEM": "https://kmarashem.meb.k12.tr",
     "Adıyaman Merkez HEM": "https://adiyamanhem.meb.k12.tr",
     "Adıyaman Besni HEM": "https://besnihalkegitim.meb.k12.tr",
@@ -65,11 +66,18 @@ def kayitlari_kaydet(linkler: set) -> None:
 def duyurulari_cek(site_url: str) -> dict:
     duyurular = {}
     yanit = requests.get(site_url, headers=HEADERS, timeout=20)
+    yanit.raise_for_status()
+    if "HataliDns.php" in yanit.url:
+        raise RuntimeError(f"Hatalı DNS yönlendirmesi: {yanit.url}")
+
     yanit.encoding = yanit.apparent_encoding or "utf-8"
     soup = BeautifulSoup(yanit.text, "html.parser")
+    site_host = urlparse(site_url).netloc.lower()
 
     for etiket in soup.find_all("a", href=True):
         tam_link = urljoin(site_url, etiket["href"]).split("#")[0]
+        if urlparse(tam_link).netloc.lower() != site_host:
+            continue
         if "/icerikler/" not in tam_link or not tam_link.endswith(".html"):
             continue
 
@@ -90,19 +98,34 @@ def tek_kontrol_yap(gorulenler: set, ilk_kurulum: bool) -> int:
     for kurum_adi, site_url in SITELER.items():
         try:
             guncel_duyurular = duyurulari_cek(site_url)
+            if not guncel_duyurular:
+                print(f"[UYARI] {kurum_adi}: hiç duyuru bulunamadı ({site_url})")
+                continue
+
+            print(f"[OK] {kurum_adi}: {len(guncel_duyurular)} duyuru tarandı.")
+
             for link, baslik in guncel_duyurular.items():
-                if link not in gorulenler:
+                if link in gorulenler:
+                    continue
+
+                if ilk_kurulum:
                     gorulenler.add(link)
                     yeni_bulunan_sayisi += 1
-
-                    if not ilk_kurulum:
-                        mesaj = (
-                            f"📢 <b>Yeni Duyuru ({kurum_adi})</b>\n\n"
-                            f"{baslik}\n\n"
-                            f"🔗 <a href='{link}'>İlanı Görüntüle</a>"
-                        )
-                        telegram_gonder(mesaj)
+                else:
+                    mesaj = (
+                        f"📢 <b>Yeni Duyuru ({html.escape(kurum_adi)})</b>\n\n"
+                        f"{html.escape(baslik)}\n\n"
+                        f"🔗 <a href='{html.escape(link, quote=True)}'>İlanı Görüntüle</a>"
+                    )
+                    if telegram_gonder(mesaj):
+                        gorulenler.add(link)
+                        yeni_bulunan_sayisi += 1
                         print(f"[YENİ] {kurum_adi}: {baslik}")
+                    else:
+                        print(
+                            f"[HATA] Telegram gönderilemedi, sonraki turda tekrar denenecek: "
+                            f"{kurum_adi} - {baslik}"
+                        )
 
         except Exception as hata:
             print(f"[UYARI] {kurum_adi} taranırken hata oluştu: {hata}")

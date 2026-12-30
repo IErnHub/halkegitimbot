@@ -2,9 +2,11 @@ name: Duyuru Takip Botu
 
 on:
   schedule:
-    # Türkiye saatiyle (UTC+3) hafta içi 08:02 - 18:52 arası her 10 dakikada bir çalışır.
-    # :00/:05/:10 gibi yoğun dakikalardan kaçınmak için 2 ile biten dakikalara ayarlandı.
-    - cron: "2,12,22,32,42,52 5-15 * * 1-5"
+    # Türkiye saatiyle (UTC+3) hafta içi 08:17 - 18:47 arası 30 dakikada bir çalışır.
+    # GitHub Actions çok sık (10 dk) cron'ları yoğunlukta agresif şekilde düşürdüğü için
+    # yoğun olmayan :17 ve :47 dakikaları seçildi. Kesin zamanlama için workflow_dispatch
+    # dış bir cron servisiyle de tetiklenebilir.
+    - cron: "17,47 5-15 * * 1-5"
   # GitHub Actions sekmesinden manuel test etmek için:
   workflow_dispatch:
 
@@ -21,10 +23,10 @@ jobs:
 
     steps:
       - name: Depoyu indir
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
 
       - name: Python kur
-        uses: actions/setup-python@v5
+        uses: actions/setup-python@v7
         with:
           python-version: "3.12"
           cache: "pip"
@@ -45,5 +47,6 @@ jobs:
             git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
             git add gorulen_duyurular.json
             git commit -m "Duyuru kayıtlarını güncelle [skip ci]"
+            git pull --rebase origin main
             git push
           fi
